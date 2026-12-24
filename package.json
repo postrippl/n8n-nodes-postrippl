@@ -1,6 +1,6 @@
 {
 	"name": "n8n-nodes-postrippl",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "n8n node for Postrippl: publish, schedule or draft social media posts on Instagram, TikTok, YouTube, X, LinkedIn, Facebook, Threads, Pinterest, Bluesky and Discord",
 	"license": "MIT",
 	"homepage": "https://postrippl.com",

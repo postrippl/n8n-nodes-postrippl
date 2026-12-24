@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- The account picker no longer shows each account's avatar link.
+- One description for the node and the trigger in n8n's node search.
+
 ## 0.1.0
 
 - Postrippl node: create (publish now, schedule or draft, with media links or uploaded files), get, delete and list posts; list connected accounts.

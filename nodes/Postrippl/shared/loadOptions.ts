@@ -26,7 +26,6 @@ export async function getAccounts(this: ILoadOptionsFunctions): Promise<INodePro
 			account.isActive === false ? ' (reconnect in Postrippl)' : ''
 		}`,
 		value: account.id,
-		description: account.profileUrl ?? undefined,
 	}));
 }
 
