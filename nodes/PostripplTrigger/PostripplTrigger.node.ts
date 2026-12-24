@@ -28,7 +28,7 @@ export class PostripplTrigger implements INodeType {
 		version: 1,
 		subtitle: '={{$parameter["event"] === "failed" ? "Post failed" : "Post published"}}',
 		description:
-			'Starts the workflow when a post goes live, or fails, on one of your social accounts',
+			'Publish and schedule social media posts, and start workflows when a post goes live or fails',
 		defaults: {
 			name: 'Postrippl Trigger',
 		},
