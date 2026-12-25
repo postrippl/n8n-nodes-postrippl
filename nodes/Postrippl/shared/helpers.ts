@@ -1,4 +1,5 @@
 import type { IDataObject } from 'n8n-workflow';
+import { toDate } from './dates';
 
 /** Postrippl takes up to 4 images, or 1 video, per post. */
 export const MAX_MEDIA_FILES = 4;
@@ -44,6 +45,8 @@ export interface PostInput {
 	caption: string;
 	when: PublishMode;
 	scheduledFor?: string;
+	/** The workflow's time zone, for a `scheduledFor` that doesn't name one. */
+	timezone: string;
 	mediaUrls: string[];
 	platformCaptions: Array<{ accountId?: string; caption?: string }>;
 	options: PostOptions;
@@ -74,7 +77,7 @@ export function buildPostBody(input: PostInput, now: Date = new Date()): IDataOb
 		if (!input.scheduledFor) {
 			throw new Error('Set "Scheduled For", or choose to publish now.');
 		}
-		const at = new Date(input.scheduledFor);
+		const at = toDate(input.scheduledFor, input.timezone);
 		if (Number.isNaN(at.getTime())) {
 			throw new Error(`"Scheduled For" is not a date: ${input.scheduledFor}`);
 		}

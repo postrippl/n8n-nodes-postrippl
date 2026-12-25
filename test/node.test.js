@@ -4,7 +4,10 @@ const assert = require('node:assert/strict');
 const { Postrippl } = require('../dist/nodes/Postrippl/Postrippl.node');
 const { PostripplTrigger } = require('../dist/nodes/PostripplTrigger/PostripplTrigger.node');
 
-function context(params, { responses = {}, binary = {}, mode = 'trigger', staticData = {} } = {}) {
+function context(
+	params,
+	{ responses = {}, binary = {}, mode = 'trigger', staticData = {}, timezone = 'UTC' } = {},
+) {
 	const calls = { api: [], raw: [] };
 	const get = (name, fallback) => {
 		if (name in params) return params[name];
@@ -18,6 +21,7 @@ function context(params, { responses = {}, binary = {}, mode = 'trigger', static
 			typeof _i === 'number' || _i === undefined ? get(name, fallback) : get(name, _i),
 		getNode: () => ({ name: 'Postrippl', type: 'n8n-nodes-postrippl.postrippl', typeVersion: 1 }),
 		getMode: () => mode,
+		getTimezone: () => timezone,
 		getWorkflowStaticData: () => staticData,
 		continueOnFail: () => false,
 		helpers: {
@@ -193,4 +197,26 @@ test('a manual test run returns the latest result', async () => {
 		context({ event: 'failed' }, { responses, mode: 'manual' }),
 	);
 	assert.equal(result[0][0].json.id, 'e9');
+});
+
+test("create post reads the picked time in the workflow's time zone", async () => {
+	const year = new Date().getUTCFullYear() + 1;
+	const ctx = context(
+		{
+			resource: 'post',
+			operation: 'create',
+			accountIds: ['acc_1'],
+			caption: 'Morning',
+			when: 'schedule',
+			scheduledFor: `${year}-01-05T09:00:00`,
+			mediaUrls: '',
+			additionalFields: {},
+		},
+		{
+			timezone: 'Asia/Bangkok',
+			responses: { 'POST /posts': { status: 'scheduled', postId: 'sp_2' } },
+		},
+	);
+	await new Postrippl().execute.call(ctx);
+	assert.equal(ctx.calls.api[0].body.scheduledFor, `${year}-01-05T02:00:00.000Z`);
 });

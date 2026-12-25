@@ -167,6 +167,7 @@ async function createPost(this: IExecuteFunctions, i: number): Promise<IDataObje
 			when,
 			scheduledFor:
 				when === 'schedule' ? (this.getNodeParameter('scheduledFor', i) as string) : undefined,
+			timezone: this.getTimezone(),
 			mediaUrls: linkedMedia,
 			platformCaptions: captions,
 			options: additional as PostOptions,
