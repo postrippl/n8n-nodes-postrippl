@@ -13,6 +13,9 @@ import { NodeApiError, requestUrl } from 'n8n-workflow';
 
 export const API_BASE_URL = 'https://postrippl.com/api/v1';
 
+const NEW_KEY_HINT =
+	'Create a new API key in Postrippl under Settings > API and update the credential.';
+
 type PostripplContext = IExecuteFunctions | ILoadOptionsFunctions | IPollFunctions;
 
 /** The `{ error }` message Postrippl's API answers with, if the failure carries one. */
@@ -73,17 +76,31 @@ export async function postripplApiRequest(
 		return await this.helpers.httpRequestWithAuthentication.call(this, 'postripplApi', options);
 	} catch (error) {
 		const message = apiErrorMessage(error);
-		const status = (error as { httpCode?: string; response?: { status?: number } }).response
-			?.status;
+		const { httpCode, response } = error as {
+			httpCode?: string | null;
+			response?: { status?: number };
+		};
+		const description =
+			String(httpCode ?? response?.status) === '401' ? NEW_KEY_HINT : undefined;
+
+		// n8n wraps a failed request in a NodeApiError before it gets here, and wrapping one
+		// again hands it back without the options below. So they are set on it directly.
+		if (error instanceof NodeApiError) {
+			if (message) {
+				error.message = message;
+				error.description = undefined;
+			}
+			if (description) {
+				error.description = description;
+			}
+			if (itemIndex !== undefined) {
+				error.context.itemIndex = itemIndex;
+			}
+		}
 		throw new NodeApiError(this.getNode(), error as JsonObject, {
 			itemIndex,
-			...(message ? { message } : {}),
-			...(status === 401
-				? {
-						description:
-							'Create a new API key in Postrippl under Settings > API and update the credential.',
-					}
-				: {}),
+			message,
+			description,
 		});
 	}
 }

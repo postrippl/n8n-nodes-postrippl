@@ -1,6 +1,7 @@
 // Runs the built nodes against a stand-in for n8n's execution context.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const { NodeApiError } = require('n8n-workflow');
 const { Postrippl } = require('../dist/nodes/Postrippl/Postrippl.node');
 const { PostripplTrigger } = require('../dist/nodes/PostripplTrigger/PostripplTrigger.node');
 
@@ -150,21 +151,45 @@ test('get and delete put the post id in the path', async () => {
 	assert.equal(item.json.deleted, true);
 });
 
-test('API errors surface the API message', async () => {
-	const ctx = context(
-		{ resource: 'post', operation: 'get', postId: 'missing' },
-		{
-			responses: {
-				'GET /posts/missing': () => {
-					const error = new Error('Request failed with status code 404');
-					error.response = { status: 404, data: { error: 'Post not found.' } };
-					throw error;
+// n8n reads the status off an error by this class name.
+class AxiosError extends Error {}
+
+// What n8n's httpRequestWithAuthentication throws when the API refuses a request: a
+// NodeApiError around the HTTP client's error, never that error itself.
+function refusedByApi(status, message) {
+	const error = new AxiosError(`Request failed with status code ${status}`);
+	error.response = { status, data: { error: message } };
+	return new NodeApiError({ name: 'Postrippl' }, error);
+}
+
+for (const [status, message, description] of [
+	[400, 'Caption too long for X.', undefined],
+	[404, 'Post not found.', undefined],
+	[401, 'Invalid API key.', /Create a new API key in Postrippl/],
+]) {
+	test(`a ${status} shows Postrippl's own explanation`, async () => {
+		const ctx = context(
+			{ resource: 'post', operation: 'get', postId: 'p1' },
+			{
+				responses: {
+					'GET /posts/p1': () => {
+						throw refusedByApi(status, message);
+					},
 				},
 			},
-		},
-	);
-	await assert.rejects(() => new Postrippl().execute.call(ctx), /Post not found\./);
-});
+		);
+		await assert.rejects(
+			() => new Postrippl().execute.call(ctx),
+			(error) => {
+				assert.equal(error.message, message);
+				if (description) assert.match(error.description, description);
+				else assert.equal(error.description, undefined);
+				assert.equal(error.context.itemIndex, 0);
+				return true;
+			},
+		);
+	});
+}
 
 test('the trigger marks a start point, then emits only new results', async () => {
 	const staticData = {};
