@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- **Scheduled For** follows the workflow's time zone. A time from the date picker was read in the n8n server's zone, so posts could go out hours early or late.
+
 ## 0.1.1
 
 - The account picker no longer shows each account's avatar link.

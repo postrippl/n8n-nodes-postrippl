@@ -83,7 +83,8 @@ const createFields: INodeProperties[] = [
 		required: true,
 		default: '',
 		displayOptions: { show: { resource: ['post'], operation: ['create'], when: ['schedule'] } },
-		description: 'When to publish. Must be in the future, up to a year ahead.',
+		description:
+			"When to publish, in the workflow's time zone. Must be in the future, up to a year ahead.",
 	},
 	{
 		displayName: 'Media URLs',

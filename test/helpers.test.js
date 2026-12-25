@@ -13,6 +13,7 @@ const base = {
 	accountIds: ['acc_1'],
 	caption: 'Hello',
 	when: 'now',
+	timezone: 'UTC',
 	mediaUrls: [],
 	platformCaptions: [],
 	options: {},
