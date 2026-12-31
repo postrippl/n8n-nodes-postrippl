@@ -70,6 +70,8 @@ The node returns the post's ID and status. Use **Post > Get** with that ID, or t
 
 ## Example workflows
 
+Ready to import: four [workflow templates](templates/README.md) for Google Sheets, Google Drive, a blog and Slack.
+
 **Share new blog posts on every account**
 
 RSS Feed Trigger → Postrippl (Post > Create, When: Publish Now, Caption: `{{ $json.title }} {{ $json.link }}`).
