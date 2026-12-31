@@ -5,7 +5,10 @@ const { NodeApiError } = require('n8n-workflow');
 const { Postrippl } = require('../dist/nodes/Postrippl/Postrippl.node');
 const { PostripplTrigger } = require('../dist/nodes/PostripplTrigger/PostripplTrigger.node');
 
-function context(params, { responses = {}, binary = {}, mode = 'trigger', staticData = {} } = {}) {
+function context(
+	params,
+	{ responses = {}, binary = {}, mode = 'trigger', staticData = {}, timezone = 'UTC' } = {},
+) {
 	const calls = { api: [], raw: [] };
 	const get = (name, fallback) => {
 		if (name in params) return params[name];
@@ -19,6 +22,7 @@ function context(params, { responses = {}, binary = {}, mode = 'trigger', static
 			typeof _i === 'number' || _i === undefined ? get(name, fallback) : get(name, _i),
 		getNode: () => ({ name: 'Postrippl', type: 'n8n-nodes-postrippl.postrippl', typeVersion: 1 }),
 		getMode: () => mode,
+		getTimezone: () => timezone,
 		getWorkflowStaticData: () => staticData,
 		continueOnFail: () => false,
 		helpers: {
@@ -147,37 +151,45 @@ test('get and delete put the post id in the path', async () => {
 	assert.equal(item.json.deleted, true);
 });
 
-test('API errors surface the API message', async () => {
-	const ctx = context(
-		{ resource: 'post', operation: 'get', postId: 'missing' },
-		{
-			responses: {
-				'GET /posts/missing': () => {
-					const error = new Error('Request failed with status code 404');
-					error.response = { status: 404, data: { error: 'Post not found.' } };
-					throw error;
-				},
-			},
-		},
-	);
-	await assert.rejects(() => new Postrippl().execute.call(ctx), /Post not found\./);
-});
+// n8n reads the status off an error by this class name.
+class AxiosError extends Error {}
 
-test('API errors surface the API message when n8n has wrapped them', async () => {
-	const ctx = context(
-		{ resource: 'post', operation: 'get', postId: 'missing' },
-		{
-			responses: {
-				'GET /posts/missing': () => {
-					const error = new Error('Request failed with status code 400');
-					error.response = { status: 400, data: { error: 'Pick at least one account.' } };
-					throw new NodeApiError({ name: 'Postrippl', type: 'postrippl' }, error);
+// What n8n's httpRequestWithAuthentication throws when the API refuses a request: a
+// NodeApiError around the HTTP client's error, never that error itself.
+function refusedByApi(status, message) {
+	const error = new AxiosError(`Request failed with status code ${status}`);
+	error.response = { status, data: { error: message } };
+	return new NodeApiError({ name: 'Postrippl' }, error);
+}
+
+for (const [status, message, description] of [
+	[400, 'Caption too long for X.', undefined],
+	[404, 'Post not found.', undefined],
+	[401, 'Invalid API key.', /Create a new API key in Postrippl/],
+]) {
+	test(`a ${status} shows Postrippl's own explanation`, async () => {
+		const ctx = context(
+			{ resource: 'post', operation: 'get', postId: 'p1' },
+			{
+				responses: {
+					'GET /posts/p1': () => {
+						throw refusedByApi(status, message);
+					},
 				},
 			},
-		},
-	);
-	await assert.rejects(() => new Postrippl().execute.call(ctx), /Pick at least one account\./);
-});
+		);
+		await assert.rejects(
+			() => new Postrippl().execute.call(ctx),
+			(error) => {
+				assert.equal(error.message, message);
+				if (description) assert.match(error.description, description);
+				else assert.equal(error.description, undefined);
+				assert.equal(error.context.itemIndex, 0);
+				return true;
+			},
+		);
+	});
+}
 
 test('the trigger marks a start point, then emits only new results', async () => {
 	const staticData = {};
@@ -210,4 +222,26 @@ test('a manual test run returns the latest result', async () => {
 		context({ event: 'failed' }, { responses, mode: 'manual' }),
 	);
 	assert.equal(result[0][0].json.id, 'e9');
+});
+
+test("create post reads the picked time in the workflow's time zone", async () => {
+	const year = new Date().getUTCFullYear() + 1;
+	const ctx = context(
+		{
+			resource: 'post',
+			operation: 'create',
+			accountIds: ['acc_1'],
+			caption: 'Morning',
+			when: 'schedule',
+			scheduledFor: `${year}-01-05T09:00:00`,
+			mediaUrls: '',
+			additionalFields: {},
+		},
+		{
+			timezone: 'Asia/Bangkok',
+			responses: { 'POST /posts': { status: 'scheduled', postId: 'sp_2' } },
+		},
+	);
+	await new Postrippl().execute.call(ctx);
+	assert.equal(ctx.calls.api[0].body.scheduledFor, `${year}-01-05T02:00:00.000Z`);
 });

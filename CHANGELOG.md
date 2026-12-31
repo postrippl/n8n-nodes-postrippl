@@ -1,8 +1,12 @@
 # Changelog
 
+## 0.1.3
+
+- When Postrippl refuses a request, the node shows why (for example "Caption too long for X") instead of a general "Bad request". A wrong API key now says where to create a new one.
+
 ## 0.1.2
 
-- When Postrippl refuses a post, the node shows the reason instead of "Bad request - please check your parameters".
+- **Scheduled For** follows the workflow's time zone. A time from the date picker was read in the n8n server's zone, so posts could go out hours early or late.
 
 ## 0.1.1
 

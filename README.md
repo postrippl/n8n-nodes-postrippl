@@ -61,7 +61,7 @@ Built with `@n8n/node-cli` 1.7 and `n8n-workflow` 3.7, using community node API 
 
 - **Accounts**: connect social accounts in Postrippl first ([postrippl.com/sns](https://postrippl.com/sns)). They then appear in the node's account list. To pick accounts with an expression, use the IDs from **Account > Get Many**.
 - **Media**: a post takes up to 4 images, or 1 video. Public links go in **Media URLs**. To upload files from an earlier node (for example Google Drive or an HTTP Request that downloaded a file), add **Binary Fields** under Additional Fields and name the binary fields that hold them, such as `data`. Supported types: JPEG, PNG, GIF, WebP, MP4, MOV and WebM.
-- **Schedule**: set **When** to Schedule and pick a time in the future, up to a year ahead.
+- **Schedule**: set **When** to Schedule and pick a time in the future, up to a year ahead. The time is in the workflow's time zone (Workflow settings > Timezone).
 - **YouTube**: the caption's first line becomes the video title.
 - **TikTok**: choose who can see the post with **TikTok Privacy**. It's required when posting to TikTok, unless you send the post to TikTok drafts.
 - **Pinterest**: pick a board. The caption becomes the pin's description.
