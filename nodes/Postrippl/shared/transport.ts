@@ -73,9 +73,11 @@ export async function postripplApiRequest(
 		return await this.helpers.httpRequestWithAuthentication.call(this, 'postripplApi', options);
 	} catch (error) {
 		const message = apiErrorMessage(error);
-		const status = (error as { httpCode?: string; response?: { status?: number } }).response
-			?.status;
-		throw new NodeApiError(this.getNode(), error as JsonObject, {
+		// n8n already wraps the failure in a NodeApiError, and wrapping that again
+		// returns it as it is, without our message. So wrap what caused it.
+		const source = error instanceof NodeApiError ? (error.cause ?? error) : error;
+		const status = (source as { response?: { status?: number } }).response?.status;
+		throw new NodeApiError(this.getNode(), source as JsonObject, {
 			itemIndex,
 			...(message ? { message } : {}),
 			...(status === 401

@@ -1,6 +1,7 @@
 // Runs the built nodes against a stand-in for n8n's execution context.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const { NodeApiError } = require('n8n-workflow');
 const { Postrippl } = require('../dist/nodes/Postrippl/Postrippl.node');
 const { PostripplTrigger } = require('../dist/nodes/PostripplTrigger/PostripplTrigger.node');
 
@@ -160,6 +161,22 @@ test('API errors surface the API message', async () => {
 		},
 	);
 	await assert.rejects(() => new Postrippl().execute.call(ctx), /Post not found\./);
+});
+
+test('API errors surface the API message when n8n has wrapped them', async () => {
+	const ctx = context(
+		{ resource: 'post', operation: 'get', postId: 'missing' },
+		{
+			responses: {
+				'GET /posts/missing': () => {
+					const error = new Error('Request failed with status code 400');
+					error.response = { status: 400, data: { error: 'Pick at least one account.' } };
+					throw new NodeApiError({ name: 'Postrippl', type: 'postrippl' }, error);
+				},
+			},
+		},
+	);
+	await assert.rejects(() => new Postrippl().execute.call(ctx), /Pick at least one account\./);
 });
 
 test('the trigger marks a start point, then emits only new results', async () => {

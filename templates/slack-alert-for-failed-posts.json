@@ -1,0 +1,227 @@
+{
+  "name": "Send Slack alerts for failed social media posts and a weekly recap with Postrippl",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Get a Slack message when a social media post fails\n\nA scheduled post can fail while nobody is looking: an account signed out, a video too long, a daily limit. This tells your team on Slack within 10 minutes, and sums up the week every Monday.\n\n### How it works\n1. Every 10 minutes, it asks Postrippl for posts that failed on an app.\n2. For each one, Slack gets the app, the account, the reason and a link to fix it.\n3. On Monday at 9:00, Slack gets the number of posts that went out on each app in the last 7 days.\n\n### Set up\n1. Create a **Postrippl API** credential. The key is in Postrippl under Settings > API. You need a Postrippl plan or free trial, with at least one social account connected.\n2. Add a **Slack** credential and invite your Slack app to the channel.\n3. Change `#social-media` to your channel in both Slack nodes.\n4. Turn the workflow on. Failures from before that moment are not sent.\n\n**Community node:** this template uses [n8n-nodes-postrippl](https://www.npmjs.com/package/n8n-nodes-postrippl). Install it from the nodes panel, or follow the [installation guide](https://docs.n8n.io/integrations/community-nodes/installation/). Tested with version 0.1.0 on n8n 2.50.",
+        "width": 480,
+        "height": 660
+      },
+      "id": "87ef8173-64d1-5f50-81d1-7a3f9cc82fb6",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        -140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Tell the team when a post fails\nA post that fails on two apps sends two messages, because the reasons differ.",
+        "width": 1000,
+        "height": 320,
+        "color": 7
+      },
+      "id": "6b5c2929-3b8f-5549-a18f-faeb040a61d4",
+      "name": "Note: failed",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Sum up the week\nIt reads your last 200 published posts. If you publish more than that in a week, raise the limit.",
+        "width": 1000,
+        "height": 320,
+        "color": 7
+      },
+      "id": "e692f5bb-400e-529a-91a2-2a2d4beab4b7",
+      "name": "Note: recap",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyX",
+              "value": 10,
+              "unit": "minutes"
+            }
+          ]
+        },
+        "event": "failed"
+      },
+      "id": "d3e223c9-ff50-51ef-894b-92117e151353",
+      "name": "When a post fails",
+      "type": "n8n-nodes-postrippl.postripplTrigger",
+      "typeVersion": 1,
+      "position": [
+        60,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#social-media"
+        },
+        "text": "=*A post failed on {{ $json.platformName }}* ({{ $json.account ?? 'account' }})\n> {{ ($json.caption || 'No caption').slice(0, 200).replace(/\\n+/g, ' ') }}\nWhy: {{ $json.failureReason ?? 'No reason given' }}\n<https://postrippl.com/posts?status=failed|Fix it in Postrippl>",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "ad7baddc-8f86-5924-9690-76e3175db482",
+      "name": "Tell the team",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        380,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "2947dac8-5e9d-56a3-8851-55f1acb2c397",
+      "name": "Every Monday at 9:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        60,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "returnAll": false,
+        "limit": 200,
+        "filters": {
+          "status": "published"
+        }
+      },
+      "id": "ead9a774-80a0-5856-8735-3cb4e4d09b08",
+      "name": "Get published posts",
+      "type": "n8n-nodes-postrippl.postrippl",
+      "typeVersion": 1,
+      "position": [
+        300,
+        360
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const since = $now.minus({ days: 7 });\nconst names = { tiktok: 'TikTok', youtube: 'YouTube', linkedin: 'LinkedIn' };\nconst counts = {};\nlet posts = 0;\n\nfor (const { json: post } of $input.all()) {\n  const live = (post.platforms ?? []).filter(\n    (entry) => entry.status === 'published' && entry.publishedAt && DateTime.fromISO(entry.publishedAt) >= since\n  );\n  if (live.length > 0) posts += 1;\n  for (const { platform } of live) counts[platform] = (counts[platform] ?? 0) + 1;\n}\n\nconst lines = Object.entries(counts)\n  .sort((a, b) => b[1] - a[1])\n  .map(([platform, count]) => `• ${names[platform] ?? platform[0].toUpperCase() + platform.slice(1)}: ${count}`);\n\nconst text = posts === 0\n  ? 'No social media post went out in the last 7 days.'\n  : `*${posts} ${posts === 1 ? 'post' : 'posts'} went out in the last 7 days*\\n${lines.join('\\n')}`;\n\nreturn [{ json: { text } }];"
+      },
+      "id": "c67a21b6-4acb-58eb-a5c6-fa2ff6d77831",
+      "name": "Count posts per app",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        540,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#social-media"
+        },
+        "text": "={{ $json.text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "eb6bde48-8592-50a4-b754-8949afbbec0b",
+      "name": "Send the recap",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        780,
+        360
+      ]
+    }
+  ],
+  "connections": {
+    "When a post fails": {
+      "main": [
+        [
+          {
+            "node": "Tell the team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every Monday at 9:00": {
+      "main": [
+        [
+          {
+            "node": "Get published posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get published posts": {
+      "main": [
+        [
+          {
+            "node": "Count posts per app",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Count posts per app": {
+      "main": [
+        [
+          {
+            "node": "Send the recap",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

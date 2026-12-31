@@ -1,0 +1,330 @@
+{
+  "name": "Post Google Drive videos to TikTok, Instagram Reels and YouTube Shorts with Postrippl",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Post the videos you drop in a Google Drive folder\n\nDrop a vertical video in a folder and it goes out on TikTok, as an Instagram Reel and as a YouTube Short. Drop five and they go out one a day.\n\n### How it works\n1. Every 5 minutes, it looks for new files in your **To post** folder.\n2. Videos up to 200 MB are downloaded. Anything else is moved to **Needs a look**.\n3. The post is scheduled in Postrippl for the hour you chose, starting tomorrow. The caption is the file's description in Drive, or its name.\n4. The file is moved to **Scheduled**, so the first folder only holds what is still to do.\n\n### Set up\n1. Make three folders in Google Drive: To post, Scheduled, Needs a look.\n2. Add a **Google Drive** credential. Choose the first folder in **New file in the folder**, the two others in the **Move** nodes.\n3. Set the posting hour in **Settings**.\n4. Create a **Postrippl API** credential. The key is in Postrippl under Settings > API. You need a Postrippl plan or free trial, with at least one social account connected.\n5. Choose your accounts in **Schedule the video**. For TikTok, choose who can see the video under TikTok Privacy: it starts as Only Me.\n\n**Community node:** this template uses [n8n-nodes-postrippl](https://www.npmjs.com/package/n8n-nodes-postrippl). Install it from the nodes panel, or follow the [installation guide](https://docs.n8n.io/integrations/community-nodes/installation/). Tested with version 0.1.0 on n8n 2.50.",
+        "width": 480,
+        "height": 780
+      },
+      "id": "03c19708-eb56-55ab-89f5-995a585828fc",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Pick the videos\nTo write the caption, open the file in Drive, then File information > Details > Description. The first line becomes the title on YouTube.",
+        "width": 900,
+        "height": 560,
+        "color": 7
+      },
+      "id": "67de216b-20d0-5400-914f-b74bc94073d4",
+      "name": "Note: pick",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Schedule, then tidy up\nFiles found together go out one a day. A file found later starts again from tomorrow, so two can land on the same day.",
+        "width": 900,
+        "height": 560,
+        "color": 7
+      },
+      "id": "edaeb7da-576e-5932-92bb-e2ef2c2c4358",
+      "name": "Note: post",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        940,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyX",
+              "value": 5,
+              "unit": "minutes"
+            }
+          ]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "event": "fileCreated",
+        "options": {}
+      },
+      "id": "10a4f8cc-3ea7-58db-848e-5fb714f89ed4",
+      "name": "New file in the folder",
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        60,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0702e6ed-1ac6-5aa9-9f0c-d87835fb2900",
+              "name": "postingHour",
+              "value": 18,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {},
+        "includeOtherFields": true
+      },
+      "id": "0fb03d4f-7341-50e6-84a3-16059865b9d0",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        280,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "52e43f61-8097-5c58-ad11-5cb367912353",
+              "leftValue": "={{ ['video/mp4', 'video/quicktime', 'video/webm'].includes($json.mimeType) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "b9e686e9-2972-5d6b-89ff-89b73ec1deab",
+              "leftValue": "={{ Number($json.size) }}",
+              "rightValue": 200000000,
+              "operator": {
+                "type": "number",
+                "operation": "lte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "42fd5359-a9cc-565d-980d-4c52f5fb5458",
+      "name": "Is it a video we can post?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        500,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.id }}"
+        },
+        "options": {}
+      },
+      "id": "5f343c71-4f91-5fd3-a678-384c6afff06e",
+      "name": "Download the video",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        740,
+        -20
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "accountIds": [],
+        "caption": "={{ $json.description || $json.name.replace(/\\.[^.]+$/, '') }}",
+        "when": "schedule",
+        "scheduledFor": "={{ $now.plus({ days: 1 + $itemIndex }).set({ hour: $json.postingHour, minute: 0, second: 0, millisecond: 0 }).toISO() }}",
+        "mediaUrls": "",
+        "additionalFields": {
+          "binaryProperties": "data",
+          "tiktokPrivacy": "SELF_ONLY"
+        },
+        "platformCaptions": {}
+      },
+      "id": "779043ef-7ae6-58fc-918e-31210ba7c328",
+      "name": "Schedule the video",
+      "type": "n8n-nodes-postrippl.postrippl",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        -40
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "move",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Is it a video we can post?').item.json.id }}"
+        },
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        }
+      },
+      "id": "8fb95688-0a17-526e-a118-5dec5a0524e1",
+      "name": "Move to Scheduled",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1300,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "move",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Is it a video we can post?').item.json.id }}"
+        },
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        }
+      },
+      "id": "dcacb859-4c60-5180-b509-aa4894234fb8",
+      "name": "Move to Needs a look",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1300,
+        200
+      ]
+    }
+  ],
+  "connections": {
+    "New file in the folder": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Is it a video we can post?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is it a video we can post?": {
+      "main": [
+        [
+          {
+            "node": "Download the video",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Move to Needs a look",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download the video": {
+      "main": [
+        [
+          {
+            "node": "Schedule the video",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Move to Needs a look",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule the video": {
+      "main": [
+        [
+          {
+            "node": "Move to Scheduled",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Move to Needs a look",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

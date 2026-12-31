@@ -1,0 +1,289 @@
+{
+  "name": "Turn new blog articles into LinkedIn, X and Threads drafts with Claude and Postrippl",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Turn new blog posts into LinkedIn, X and Threads drafts\n\nWhen a new article is out, Claude writes a version for each app and Postrippl keeps them as one draft. Nothing is published until you say so.\n\n### How it works\n1. Every hour, it checks your blog's RSS feed for a new article.\n2. Claude writes three texts in your tone: a LinkedIn post, an X post and a Threads post.\n3. The article's link is added, and each text is cut to what the app allows.\n4. A draft is saved in Postrippl, with the right text on each account.\n\n### Set up\n1. Paste your feed's address in **New blog article** and describe your tone in **Settings**.\n2. Add an **Anthropic** credential for Claude.\n3. Create a **Postrippl API** credential. The key is in Postrippl under Settings > API. You need a Postrippl plan or free trial, with at least one social account connected.\n4. In **Save a draft**, choose your LinkedIn, X and Threads accounts. Then, under Captions per Account, pick the X account for the first caption and the Threads account for the second.\n5. Turn the workflow on. The drafts are in Postrippl under Posts > Drafts.\n\n**Community node:** this template uses [n8n-nodes-postrippl](https://www.npmjs.com/package/n8n-nodes-postrippl). Install it from the nodes panel, or follow the [installation guide](https://docs.n8n.io/integrations/community-nodes/installation/). Tested with version 0.1.0 on n8n 2.50.",
+        "width": 480,
+        "height": 740
+      },
+      "id": "803fbcb8-712e-5e48-a73e-31b678630370",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Write a text for each app\nClaude only sees the title and the summary in your feed. If your feed holds the whole article, the posts get better.",
+        "width": 1120,
+        "height": 560,
+        "color": 7
+      },
+      "id": "24017411-f734-5c13-88bd-d31d9a2fa139",
+      "name": "Note: write",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Keep it as a draft\nTo skip the review, change **When** to Schedule in the last node and give it a time, such as `{{ $now.plus(1, \"day\").set({ hour: 9, minute: 0 }) }}`.",
+        "width": 760,
+        "height": 560,
+        "color": 7
+      },
+      "id": "9c930c2c-03ec-5add-a52c-3e3bae40425d",
+      "name": "Note: draft",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1160,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyHour"
+            }
+          ]
+        },
+        "feedUrl": "https://example.com/feed.xml"
+      },
+      "id": "2533caf9-0c0c-5d68-ac49-f5532f946c28",
+      "name": "New blog article",
+      "type": "n8n-nodes-base.rssFeedReadTrigger",
+      "typeVersion": 1,
+      "position": [
+        60,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "57dd4bc5-48a3-56ad-b461-4cd96aac37c4",
+              "name": "tone",
+              "value": "Friendly and direct. Short sentences. No hashtags, no emojis.",
+              "type": "string"
+            },
+            {
+              "id": "d70c6ad3-2125-5832-b445-2e66f7ebcc61",
+              "name": "audience",
+              "value": "People who run a small business",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {},
+        "includeOtherFields": true
+      },
+      "id": "4d4adad8-7ba7-5014-aa81-5941ed39c888",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        280,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Write three social media posts that make people want to read this article.\n\nTitle: {{ $json.title }}\nArticle: {{ ($json['content:encodedSnippet'] ?? $json.contentSnippet ?? $json.content ?? '').slice(0, 8000) }}\n\nReaders: {{ $json.audience }}\nTone: {{ $json.tone }}\n\n- linkedin: 80 to 150 words. Open with the most useful point, not with \"New blog post\".\n- x: at most 220 characters.\n- threads: at most 400 characters, more casual than LinkedIn.\n\nUse only facts from the article. Do not add the link, it is added later.",
+        "hasOutputParser": true,
+        "batching": {}
+      },
+      "id": "2eb1fdff-e602-5322-8b9b-62bf7f48b5d8",
+      "name": "Write a post for each app",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        520,
+        20
+      ],
+      "retryOnFail": true,
+      "maxTries": 2
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-6"
+        },
+        "options": {}
+      },
+      "id": "78c95bb1-e82a-5238-a9a5-340c26f4a99c",
+      "name": "Claude",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        460,
+        230
+      ]
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"linkedin\": {\n      \"type\": \"string\"\n    },\n    \"x\": {\n      \"type\": \"string\"\n    },\n    \"threads\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"linkedin\",\n    \"x\",\n    \"threads\"\n  ]\n}"
+      },
+      "id": "da6cf0bd-7621-58c0-aae7-63c1dc7981a6",
+      "name": "Three texts",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        700,
+        230
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0305fe42-be06-5a14-b2f7-227d5a14d345",
+              "name": "linkedin",
+              "value": "={{ $json.output.linkedin.slice(0, 2990 - $('Settings').item.json.link.length) + '\\n\\n' + $('Settings').item.json.link }}",
+              "type": "string"
+            },
+            {
+              "id": "b763b527-6115-5f52-bff3-c245403fbabd",
+              "name": "x",
+              "value": "={{ $json.output.x.slice(0, 278 - $('Settings').item.json.link.length) + '\\n\\n' + $('Settings').item.json.link }}",
+              "type": "string"
+            },
+            {
+              "id": "cc9df2f0-5e22-52b3-88a5-5453c00b6ca9",
+              "name": "threads",
+              "value": "={{ $json.output.threads.slice(0, 498 - $('Settings').item.json.link.length) + '\\n\\n' + $('Settings').item.json.link }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "059527f6-33da-5014-83d2-faed88864279",
+      "name": "Add the link and check lengths",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        900,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "accountIds": [],
+        "caption": "={{ $json.linkedin }}",
+        "when": "draft",
+        "mediaUrls": "",
+        "additionalFields": {},
+        "platformCaptions": {
+          "captions": [
+            {
+              "accountId": "",
+              "caption": "={{ $json.x }}"
+            },
+            {
+              "accountId": "",
+              "caption": "={{ $json.threads }}"
+            }
+          ]
+        }
+      },
+      "id": "219194da-33be-5886-8cb0-b8248e3dcaca",
+      "name": "Save a draft",
+      "type": "n8n-nodes-postrippl.postrippl",
+      "typeVersion": 1,
+      "position": [
+        1360,
+        20
+      ],
+      "retryOnFail": false
+    }
+  ],
+  "connections": {
+    "New blog article": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Write a post for each app",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write a post for each app",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Three texts": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Write a post for each app",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write a post for each app": {
+      "main": [
+        [
+          {
+            "node": "Add the link and check lengths",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add the link and check lengths": {
+      "main": [
+        [
+          {
+            "node": "Save a draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

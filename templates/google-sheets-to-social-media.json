@@ -1,0 +1,660 @@
+{
+  "name": "Schedule social media posts from Google Sheets to 10 apps with Postrippl",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Schedule social media posts from Google Sheets\n\nFill in a row, and it goes out on Instagram, TikTok, YouTube, X, LinkedIn, Facebook, Threads, Pinterest, Bluesky or Discord. The sheet tells you what was scheduled, what went live and what needs a fix.\n\n### How it works\n1. Every 15 minutes, it reads the rows whose **Status** is `Ready`.\n2. Rows without a caption or with a date in the past are marked `Needs a fix`.\n3. The others are scheduled in Postrippl and marked `Scheduled`.\n4. When a post goes live or fails, a line is added to the **Results** tab with the link or the reason.\n\n### Set up\n1. Make a Google Sheet with a **Posts** tab (columns `Caption`, `Media URL`, `Publish at`, `Status`, `Post ID`, `Note`) and a **Results** tab (columns `Post ID`, `App`, `Account`, `Result`, `Link or reason`).\n2. Add a **Google Sheets** credential, and paste the sheet's address in **Settings** and in **Results sheet**.\n3. Create a **Postrippl API** credential. The key is in Postrippl under Settings > API. You need a Postrippl plan or free trial, with at least one social account connected.\n4. Choose your accounts in **Schedule the post**.\n5. Turn the workflow on, then set a row to `Ready`.\n\n**Community node:** this template uses [n8n-nodes-postrippl](https://www.npmjs.com/package/n8n-nodes-postrippl). Install it from the nodes panel, or follow the [installation guide](https://docs.n8n.io/integrations/community-nodes/installation/). Tested with version 0.1.0 on n8n 2.50.",
+        "width": 480,
+        "height": 760
+      },
+      "id": "9954e305-1a60-5100-be1f-32647321e7db",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Schedule the rows that are ready\nWrite **Publish at** like `2027-01-15 09:00`, in a column formatted as plain text. It is read in the time zone of this workflow (Settings > Timezone). **Media URL** takes public links to up to 4 images or 1 video, separated by commas.",
+        "width": 1840,
+        "height": 420,
+        "color": 7
+      },
+      "id": "c32f43c8-8cda-57b3-b13b-a9ab515640f8",
+      "name": "Note: schedule",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Write down what happened\nA post sent to three apps adds three lines, one per app. Only results from after you turn the workflow on are added.",
+        "width": 1060,
+        "height": 440,
+        "color": 7
+      },
+      "id": "718d9919-1228-508b-b7ad-8e7b4a99effd",
+      "name": "Note: results",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "id": "2a0f9233-44e4-5e18-bc8b-7e5886308571",
+      "name": "Every 15 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        60,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b809f6c9-8781-5fd6-97fb-34e10de7b206",
+              "name": "sheetUrl",
+              "value": "https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID/edit",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "cbb2f5cf-dc92-5ae6-9ffc-7a20d2fe91ba",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        280,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Settings').first().json.sheetUrl }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Posts"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Status",
+              "lookupValue": "Ready"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "51ed2ed4-1b64-5dca-8d0e-d214c113e2b8",
+      "name": "Get rows marked Ready",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        500,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "1d7350f2-61f3-5118-ad54-c4111dcf6c92",
+              "leftValue": "={{ $json.Caption }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "975ae52a-ba8a-5675-9e16-e78de3f94c0d",
+              "leftValue": "={{ ['yyyy-MM-dd H:mm', 'yyyy-MM-dd H:mm:ss'].map((f) => DateTime.fromFormat(String($json['Publish at']).trim(), f)).find((d) => d.isValid) > $now }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "b2f8adb4-eaa1-5703-a176-0afb5e8ef9e8",
+      "name": "Is the row complete?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Settings').first().json.sheetUrl }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Posts"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": "={{ $json.row_number }}",
+            "Status": "In progress"
+          },
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "50bd440b-ff24-5668-a2fd-a1bdbbf0af6f",
+      "name": "Mark as in progress",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        940,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "accountIds": [],
+        "caption": "={{ $('Is the row complete?').item.json.Caption }}",
+        "when": "schedule",
+        "scheduledFor": "={{ ['yyyy-MM-dd H:mm', 'yyyy-MM-dd H:mm:ss'].map((f) => DateTime.fromFormat(String($('Is the row complete?').item.json['Publish at']).trim(), f)).find((d) => d.isValid).toISO() }}",
+        "mediaUrls": "={{ $('Is the row complete?').item.json['Media URL'] ?? '' }}",
+        "additionalFields": {},
+        "platformCaptions": {}
+      },
+      "id": "33b70746-dd9b-513a-a075-87005e93a09c",
+      "name": "Schedule the post",
+      "type": "n8n-nodes-postrippl.postrippl",
+      "typeVersion": 1,
+      "position": [
+        1160,
+        -20
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Settings').first().json.sheetUrl }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Posts"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": "={{ $('Is the row complete?').item.json.row_number }}",
+            "Status": "Scheduled",
+            "Post ID": "={{ $json.id }}",
+            "Note": ""
+          },
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Post ID",
+              "displayName": "Post ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Note",
+              "displayName": "Note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "49639021-749e-5d97-870d-7a278a1186a2",
+      "name": "Mark as scheduled",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1400,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Settings').first().json.sheetUrl }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Posts"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": "={{ $('Is the row complete?').item.json.row_number }}",
+            "Status": "Needs a fix",
+            "Note": "={{ $json.error ? ($json.error.message ?? $json.error) : 'Add a caption, and a date in the future like 2027-01-15 09:00' }}"
+          },
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Note",
+              "displayName": "Note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "b724e494-8cd5-5f5e-9274-677f3bf1b0ee",
+      "name": "Mark as needs a fix",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1620,
+        130
+      ]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyX",
+              "value": 10,
+              "unit": "minutes"
+            }
+          ]
+        },
+        "event": "published"
+      },
+      "id": "4c6c4882-5c13-505b-a02c-77592fd3d194",
+      "name": "When a post goes live",
+      "type": "n8n-nodes-postrippl.postripplTrigger",
+      "typeVersion": 1,
+      "position": [
+        60,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyX",
+              "value": 10,
+              "unit": "minutes"
+            }
+          ]
+        },
+        "event": "failed"
+      },
+      "id": "a06c5668-0fb1-53d8-933b-43367d37d7ef",
+      "name": "When a post fails",
+      "type": "n8n-nodes-postrippl.postripplTrigger",
+      "typeVersion": 1,
+      "position": [
+        60,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b809f6c9-8781-5fd6-97fb-34e10de7b206",
+              "name": "sheetUrl",
+              "value": "https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID/edit",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {},
+        "includeOtherFields": true
+      },
+      "id": "f0697a59-a8bb-51c8-ac63-790d60eeb0fc",
+      "name": "Results sheet",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        340,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $json.sheetUrl }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Results"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Post ID": "={{ $json.postId }}",
+            "App": "={{ $json.platformName }}",
+            "Account": "={{ $json.account }}",
+            "Result": "={{ $json.status === 'published' ? 'Live' : 'Failed' }}",
+            "Link or reason": "={{ $json.publishedUrl ?? $json.failureReason ?? '' }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Post ID",
+              "displayName": "Post ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "App",
+              "displayName": "App",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Account",
+              "displayName": "Account",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Result",
+              "displayName": "Result",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Link or reason",
+              "displayName": "Link or reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "9398e66a-d3bd-5a7e-9641-4aa30a80b3f8",
+      "name": "Add a line to Results",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        620,
+        540
+      ]
+    }
+  ],
+  "connections": {
+    "Every 15 minutes": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Get rows marked Ready",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get rows marked Ready": {
+      "main": [
+        [
+          {
+            "node": "Is the row complete?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is the row complete?": {
+      "main": [
+        [
+          {
+            "node": "Mark as in progress",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark as needs a fix",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark as in progress": {
+      "main": [
+        [
+          {
+            "node": "Schedule the post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule the post": {
+      "main": [
+        [
+          {
+            "node": "Mark as scheduled",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark as needs a fix",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When a post goes live": {
+      "main": [
+        [
+          {
+            "node": "Results sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When a post fails": {
+      "main": [
+        [
+          {
+            "node": "Results sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Results sheet": {
+      "main": [
+        [
+          {
+            "node": "Add a line to Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

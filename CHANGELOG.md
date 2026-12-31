@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- When Postrippl refuses a post, the node shows the reason instead of "Bad request - please check your parameters".
+
 ## 0.1.1
 
 - The account picker no longer shows each account's avatar link.
